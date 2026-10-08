@@ -11,7 +11,7 @@ const scripts = [
     { name: 'Emasku', dir: 'emasku', file: 'scrape_emasku.js' },
     { name: 'Gallery24', dir: 'gallery24', logo: 'gallery24.png', file: 'scrape_gallery24.js' },
     { name: 'King Halim', dir: 'kinghalim', file: 'scrape_kinghalim.js' },
-    // { name: 'Lotus Archi', dir: 'lotusarchi', file: 'scrape_lotusarchi.js' },
+    { name: 'Lotus Archi', dir: 'lotusarchi', file: 'scrape_lotusarchi.js' },
     { name: 'Sampoerna Gold', dir: 'sampoerna', file: 'scrape_sampoerna.js' },
     { name: 'Semar Nusantara', dir: 'semar', file: 'scrape_semar.js' },
     { name: 'Stargold', dir: 'stargold', file: 'scrape_stargold.js' },
@@ -23,7 +23,10 @@ const scripts = [
     { name: 'Perak Perhiasan', dir: 'perak-perhiasan', file: 'scrape_perak_perhiasan.js' },
     { name: 'UBS Gold', dir: 'ubs', file: 'scrape_ubs.js' },
     { name: 'Simba Gold', dir: 'simba', file: 'scrape_simba.js' },
-    { name: 'Antam Stock', dir: 'antam-stock', file: 'scrape_antam_stock.js' }
+    { name: 'Antam Stock', dir: 'antam-stock', file: 'scrape_antam_stock.js' },
+    { name: 'Gadjah', dir: 'gadjah', file: 'scrape_gadjah.js' },
+    { name: 'MiniGold', dir: 'minigold', file: 'scrape_minigold.js' },
+    { name: 'Public Gold', dir: 'public-gold', file: 'scrape_public_gold.js' }
 ];
 
 // Mutex sederhana agar tidak ada dua proses runAll yang jalan bersamaan

@@ -28,11 +28,11 @@ const catalogUrl = 'https://simbarefinery.com/id/customer';
         await page.goto(homeUrl, { waitUntil: 'networkidle2', timeout: 60000 });
         const prices = await page.evaluate(() => {
             const bodyText = document.body.innerText;
-            const jualMatch = bodyText.match(/Harga Jual\/Gram\s?Rp\s?([0-9.]+)/i);
-            const bbMatch = bodyText.match(/Harga Buyback\/Gram\s?Rp\s?([0-9.]+)/i);
+            const jualMatch = bodyText.match(/Harga Jual\/Gram\s*Rp\s*([0-9.]+)/i);
+            const bbMatch = bodyText.match(/Harga Buyback\/Gram\s*Rp\s*([0-9.]+)/i);
             return {
-                jual: jualMatch ? parseInt(jualMatch[1].replace(/\./g, ''), 10) : 2785000,
-                buyback: bbMatch ? parseInt(bbMatch[1].replace(/\./g, ''), 10) : 2510000
+                jual: jualMatch ? parseInt(jualMatch[1].replace(/\./g, ''), 10) : 0,
+                buyback: bbMatch ? parseInt(bbMatch[1].replace(/\./g, ''), 10) : 0
             };
         });
         console.log(`[${brandName}] Harga Master: Jual=${prices.jual}, Buyback=${prices.buyback}`);
