@@ -17,12 +17,40 @@ puppeteer.use(StealthPlugin());
         const page = await browser.newPage();
 
         console.log("Mengakses web antam (Harga Beli)...");
-        await page.goto('https://www.logammulia.com/id/harga-emas-hari-ini', { waitUntil: 'networkidle2' });
+        await page.goto('https://logammulia.com/harga-emas', { waitUntil: 'networkidle2', timeout: 60000 });
+        await new Promise(r => setTimeout(r, 5000));
+
+        // Buka semua section "Daftar Harga" (default collapsed)
+        console.log("Membuka semua daftar harga...");
+        for (let pass = 0; pass < 3; pass++) {
+            const clicked = await page.evaluate(() => {
+                let n = 0;
+                document.querySelectorAll('.d-flex.justify-space-between.align-start.cursor-pointer').forEach(h => {
+                    if (/Daftar Harga/i.test(h.innerText) && !h.querySelector('.img-rotate-180-active')) {
+                        h.click();
+                        n++;
+                    }
+                });
+                return n;
+            });
+            if (clicked === 0) break;
+            await new Promise(r => setTimeout(r, 2500));
+        }
+
         const htmlBuy = await page.content();
 
-        console.log("Mengakses web antam (Harga Buyback)...");
-        await page.goto('https://www.logammulia.com/id/sell/gold', { waitUntil: 'networkidle2' });
-        const htmlSell = await page.content();
+        console.log("Mengakses homepage logammulia (Harga Jual Emas)...");
+        await page.goto('https://logammulia.com/', { waitUntil: 'networkidle2', timeout: 60000 });
+        await new Promise(r => setTimeout(r, 4000));
+
+        const homeCards = await page.evaluate(() => {
+            const out = [];
+            document.querySelectorAll('.shortcut-card').forEach(card => {
+                const lines = card.innerText.split('\n').map(s => s.trim()).filter(Boolean);
+                if (lines.length > 0) out.push({ label: lines[0], text: lines.join(' ') });
+            });
+            return out;
+        });
 
         await browser.close();
 
@@ -30,38 +58,36 @@ puppeteer.use(StealthPlugin());
         console.log("Mem-parsing data Harga Beli...");
         const $buy = cheerio.load(htmlBuy);
         let pricesBuy = {};
-        let currentCategory = "";
 
-        $buy('.table-bordered tbody tr').each((i, el) => {
-            const thCenter = $buy(el).find('th[style*="text-align:center"]');
-            if (thCenter.length > 0) {
-                let catText = thCenter.text().trim();
-                if (catText.toLowerCase().includes('emas batangan gift series')) currentCategory = 'Gift Series';
-                else if (catText.toLowerCase().includes('emas batangan selamat idul fitri')) currentCategory = 'Idul Fitri';
-                else if (catText.toLowerCase().includes('emas batangan imlek')) currentCategory = 'Imlek';
-                else if (catText.toLowerCase().includes('emas batangan batik seri iii')) currentCategory = 'Batik Seri III';
-                else if (catText.toLowerCase().includes('emas batangan')) currentCategory = 'Emas Batangan';
-                else if (catText.toLowerCase().includes('perak murni')) currentCategory = 'Perak Murni';
-                else if (catText.toLowerCase().includes('perak heritage')) currentCategory = 'Perak Heritage';
-                else if (catText.toLowerCase().includes('liontin batik seri iii')) currentCategory = 'Liontin Batik Seri III';
-                return;
-            }
+        const sectionMap = {
+            'emas batangan': 'Emas Batangan',
+            'perak batangan': 'Perak Murni',
+            'gift series': 'Gift Series',
+            'emas imlek': 'Imlek',
+            'emas batangan idul fitri': 'Idul Fitri',
+            'emas batangan batik': 'Batik Seri III'
+        };
 
-            const tds = $buy(el).find('td');
-            if (tds.length >= 2 && currentCategory) {
-                let beratStr = $buy(tds[0]).text().trim().replace(' gr', '').replace(',', '.');
-                let hargaStr = $buy(tds[1]).text().trim().replace(/,/g, '').replace(/\./g, '');
+        $buy('.d-flex.justify-space-between.align-start.cursor-pointer').each((i, el) => {
+            const title = $buy(el).find('.text-16.font-weight-bold').first().text().trim().toLowerCase();
+            const category = sectionMap[title];
+            if (!category) return;
 
-                let beratNum = parseFloat(beratStr);
-                let hargaNum = parseInt(hargaStr, 10);
+            // Baris harga ada di container blok section
+            $buy(el).parent().find('.d-flex.align-center.border-bottom-grey-2').each((j, row) => {
+                const cells = $buy(row).children('div').map((k, c) => $buy(c).text().trim()).get();
+                if (cells.length < 2) return;
+
+                const beratNum = parseFloat(cells[0].replace('gr', '').replace(',', '.').trim());
+                const hargaNum = parseInt(cells[1].replace(/[^\d]/g, ''), 10);
 
                 if (!isNaN(beratNum) && !isNaN(hargaNum)) {
-                    if (!pricesBuy[currentCategory]) pricesBuy[currentCategory] = {};
-                    pricesBuy[currentCategory][beratNum] = hargaNum;
+                    if (!pricesBuy[category]) pricesBuy[category] = {};
+                    pricesBuy[category][beratNum] = hargaNum;
                 }
-            }
+            });
         });
-        
+
         // Validasi: Pastikan ada data yang ter-parse
         const categoryCount = Object.keys(pricesBuy).length;
         console.log(`Berhasil mem-parsing ${categoryCount} kategori harga beli.`);
@@ -69,59 +95,25 @@ puppeteer.use(StealthPlugin());
             throw new Error("Gagal mem-parsing data harga beli. Website mungkin berubah atau diblokir.");
         }
 
-        // 2. Parse Harga Buyback Dasar
+        // 2. Parse Harga Buyback Dasar dari kartu "Harga Jual Emas" di homepage
         console.log("Mem-parsing data Harga Buyback...");
-        const $sell = cheerio.load(htmlSell);
         let baseBuybackPrice = 0;
-        const baseBuybackInput = $sell('#valBasePrice');
-        if (baseBuybackInput.length > 0) {
-            baseBuybackPrice = Math.floor(parseFloat(baseBuybackInput.val()));
-        } else {
-            // Fallback to text matching if input not found
-            $sell('.title').each((i, el) => {
-                if ($sell(el).text().includes('Harga Buyback:')) {
-                    const valueEl = $sell(el).next('.value');
-                    const val = valueEl.find('.text').text().trim() || valueEl.text().trim();
-                    if (val) {
-                        let cleaned = val.replace('Rp', '').replace(/,/g, '').replace(/\./g, '').trim();
-                        baseBuybackPrice = parseInt(cleaned, 10);
-                    }
-                }
-            });
+        const sellCard = homeCards.find(c => c.label === 'Harga Jual Emas');
+        if (sellCard) {
+            const m = sellCard.text.match(/Rp\s*([\d.,]+)\/gr/);
+            if (m) baseBuybackPrice = parseInt(m[1].replace(/\./g, '').replace(/,/g, ''), 10);
         }
 
         console.log("Harga Dasar Buyback:", baseBuybackPrice);
+        if (!baseBuybackPrice) {
+            console.log("Harga beli untuk buyback tidak ditemukan di web.");
+        }
 
         // 3. Update Excel
         console.log("Membaca antam.xlsx...");
         const workbook = xlsx.readFile('antam.xlsx');
         const sheetName = workbook.SheetNames[0];
         let data = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName]);
-
-        // Cari referensi kenaikan Antam (Emas Batangan 1g)
-        let antamDeltaBuy = 0;
-        let antamDeltaBuyback = 0;
-        let foundAntamRef = false;
-
-        const antamRefRow = data.find(row => 
-            row['Brand'] === 'Antam' && 
-            row['Category'] === 'Emas Batangan' && 
-            row['Berat'].toString().replace(',', '.') === '1'
-        );
-
-        if (antamRefRow) {
-            const oldBuy = parseInt(antamRefRow['Harga']) || 0;
-            const oldBuyback = parseInt(antamRefRow['Buyback']) || 0;
-            
-            // Dapatkan harga baru dari web
-            const newBuy = pricesBuy['Emas Batangan'] && pricesBuy['Emas Batangan'][1] ? pricesBuy['Emas Batangan'][1] : oldBuy;
-            const newBuyback = baseBuybackPrice; // 1g buyback adalah base price
-
-            antamDeltaBuy = newBuy - oldBuy;
-            antamDeltaBuyback = newBuyback - oldBuyback;
-            foundAntamRef = true;
-            console.log(`Antam 1g Delta: Buy=${antamDeltaBuy}, Buyback=${antamDeltaBuyback}`);
-        }
 
         let apiPayload = [];
 
@@ -132,24 +124,25 @@ puppeteer.use(StealthPlugin());
             let rowBerat = row['Berat'].toString().replace(',', '.');
             const beratNum = parseFloat(rowBerat);
 
-            {
-                // Update Harga Beli dari Web (untuk brand Antam reguler)
-                if (pricesBuy[category] && pricesBuy[category][beratNum]) {
-                    row['Harga'] = pricesBuy[category][beratNum];
-                } else if (foundAntamRef) {
-                    // Produk tidak ditemukan di web (discontinued), ikuti delta Antam per gram
-                    row['Harga'] = (parseInt(row['Harga']) || 0) + Math.round(antamDeltaBuy * beratNum);
-                    console.log(`Harga beli untuk ${category} - ${rowBerat}g tidak ditemukan di web, mengikuti delta Antam (${antamDeltaBuy > 0 ? '+' : ''}${Math.round(antamDeltaBuy * beratNum)}).`);
-                } else {
-                    console.log(`Harga beli untuk ${category} - ${rowBerat}g tidak ditemukan di web.`);
-                }
+            // Baris brand lain (mis. Brankas Antam) dikelola scraper-nya sendiri
+            if (brand !== 'Antam') return;
 
-                // Update Harga Buyback
+            // Update Harga Beli dari Web
+            if (pricesBuy[category] && pricesBuy[category][beratNum]) {
+                row['Harga'] = pricesBuy[category][beratNum];
+            } else {
+                console.log(`Harga beli untuk ${category} - ${rowBerat}g tidak ditemukan di web.`);
+            }
+
+            // Update Harga Buyback (hanya jika harga dasar buyback tersedia)
+            if (baseBuybackPrice > 0) {
                 let priceBuyBackItem = Math.floor(baseBuybackPrice * beratNum);
                 if (category.toLowerCase().includes('perak')) {
                     priceBuyBackItem = row['Harga']; // Untuk perak, harga buyback disamakan dengan harga beli
                 }
                 row['Buyback'] = priceBuyBackItem;
+            } else {
+                console.log(`Harga buyback untuk ${category} - ${rowBerat}g tidak ditemukan di web.`);
             }
 
             apiPayload.push({
