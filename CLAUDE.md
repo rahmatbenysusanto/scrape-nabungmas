@@ -15,7 +15,33 @@ run_all.js                  # orchestrator: jalankan semua scraper, + mode --cro
 ```
 Brand terdaftar: antam, antam-brankas, emaskita, emasku, gallery24, kinghalim, lotusarchi,
 sampoerna, semar, stargold, dinar, tring, cukim, perak-cukim, emas-perhiasan, perak-perhiasan,
-ubs, simba, antam-stock, gadjah, minigold, **public-gold**, **eoa-gold**, **wahyuredjo**.
+ubs, simba, antam-stock, gadjah, minigold, **public-gold**, **eoa-gold**, **wahyuredjo**,
+**mr-gold**.
+
+> Sumber data Antam (Nov 2026, situs baru logammulia.com Nuxt SPA):
+> - `antam`: tabel harga beli di `https://logammulia.com/harga-emas` (section di-klik dulu),
+>   buyback dasar dari kartu "Harga Jual Emas" di homepage (`logammulia.com/`).
+> - `antam-brankas`: kartu harga homepage `logammulia.com/` → kategori `Emas Digital` (BRANKAS)
+>   dan `BRANKAS Korporat`.
+
+> Sumber data Mr Gold (statis, tanpa puppeteer): tabel `.mrg-table` di `https://mrgold.id/` —
+> kolom 1 berat, kolom 2 BELI, kolom 3 BUYBACK (label ada di gambar header tabel).
+> Kategori `Logam Mulia`, pecahan 0,025–0,5 gram. Baris **1 gram = harga 0,5 gram x 2**
+> (estimasi, tidak ada di price list) → ditandai `parent: true` sebagai patokan harga.
+
+> Sumber data EOA Gold: daftar produk + gramasi dari `eoagold.id/product?page=1..3` (3 halaman),
+> tapi **harga listing di sana statis/tidak update**. Harga harian diambil dari kartu "Harga Emas"
+> di homepage `eoagold.id/` (`Rp X.XXX.XXX,00/gram`), lalu harga produk = harga/gram × gramasi.
+
+> Sumber data **Emasku & EmasKita**: halaman `https://hrtagold.id/en/gold-price` (HRTA Gold /
+> Hartadinata Abadi) → pakai API JSON publik `GET /api/v1/brandings/price/daily`
+> (`data[].series` = `Gold`/`Prime`, `prices[]` = `{gramasi, price, buyback_price}`).
+> Tanpa puppeteer/cheerio — cukup axios. Web emaskita lama sudah tidak update.
+> `emasku`: kategori `GOLD`/`PRIME` per seri. `emaskita`: pecahan ≤0.25g = `MICRO`, sisanya `SMALL BAR`.
+
+> Sumber data Wahyu Redjo: toko WooCommerce `wahyuredjo.com/shop`. Perhiasan dari tabel
+> `Kadar | Harga Beli | Harga Jual` di homepage (6K, 8K, 8KP, 9K, 9KP, 16K, 17K). Logam Mulia dari
+> `/shop/product-category/logam-mulia/` — `<del>` = harga beli, `<ins>` = buyback.
 
 > **WAJIB:** brand scraper baru → tambah ke daftar di atas + entri `scripts[]` di `run_all.js`, di perubahan yang sama.
 

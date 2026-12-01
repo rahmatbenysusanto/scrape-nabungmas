@@ -10,6 +10,7 @@ puppeteer.use(StealthPlugin());
 
 const brandName = 'EOA Gold';
 const excelFile = 'eoa_gold.xlsx';
+const HOME_URL = 'https://eoagold.id/';
 const BASE_URL = 'https://eoagold.id/product?page=';
 const TOTAL_PAGES = 3;
 
@@ -37,9 +38,21 @@ function parseWeight(title) {
     return 0;
 }
 
-function parsePrice(priceEl) {
-    const raw = priceEl.replace('Rp.', '').replace(/\./g, '').trim();
-    return parseInt(raw, 10);
+// Harga listing di halaman produk statis (tidak ikut update). Harga harian ada di homepage:
+// kartu "Harga Emas" — "Rp 2.495.000,00/gram". Harga produk = harga/gram × gramasi.
+async function scrapeGramPrice(browser) {
+    console.log(`[${brandName}] Mengambil harga emas/gram: ${HOME_URL}`);
+    const tab = await browser.newPage();
+    await tab.goto(HOME_URL, { waitUntil: 'networkidle2', timeout: 60000 });
+    const html = await tab.content();
+    await tab.close();
+
+    const $ = cheerio.load(html);
+    // Kartu "Harga Emas" muncul sebelum kartu "Harga Perak" — ambil match pertama.
+    const match = $('body').text().match(/Rp\s*([\d.]+),\d{2}\/gram/);
+    if (!match) throw new Error('Harga emas per gram tidak ditemukan di homepage');
+
+    return parseInt(match[1].replace(/\./g, ''), 10);
 }
 
 (async () => {
@@ -52,6 +65,8 @@ function parsePrice(priceEl) {
         });
 
         const scraped = [];
+        const gramPrice = await scrapeGramPrice(browser);
+        console.log(`[${brandName}] Harga emas per gram: Rp ${gramPrice.toLocaleString('id-ID')}`);
 
         for (let page = 1; page <= TOTAL_PAGES; page++) {
             const url = BASE_URL + page;
@@ -67,13 +82,13 @@ function parsePrice(priceEl) {
             $('li.product-item').each((_, el) => {
                 const categoryAttr = $(el).find('b.categories').text().trim().toLowerCase();
                 const title = $(el).find('h4.product-title a.pr-name').text().trim();
-                const priceText = $(el).find('span.price-amount').text().trim();
 
                 const category = resolveCategory(title, categoryAttr);
                 if (!category) return; // skip produk di luar 3 kategori
 
                 const weight = parseWeight(title);
-                const price = parsePrice(priceText);
+                // Harga produk = harga/gram homepage × gramasi (harga listing situs statis).
+                const price = Math.round(gramPrice * weight);
 
                 if (weight <= 0 || isNaN(price) || price <= 0) {
                     console.warn(`[${brandName}] Harga beli/buyback untuk ${title} tidak ditemukan`);
@@ -109,7 +124,9 @@ function parsePrice(priceEl) {
         const apiPayload = scraped.map(p => ({
             brand_name: brandName,
             category_name: p.Category,
-            weight: p.Berat,
+            // Bulatkan ke 3 desimal — kolom DB decimal(10,3) membulatkan 1.0625→1.063,
+            // dan backend cari exact match, jadi kirim nilai yang sama dengan yang tersimpan.
+            weight: Math.round(p.Berat * 1000) / 1000,
             price_buy: p.Harga,
             price_buy_back: p.Buyback,
             type: 'gold'

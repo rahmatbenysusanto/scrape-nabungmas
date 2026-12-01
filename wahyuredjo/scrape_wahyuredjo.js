@@ -12,7 +12,9 @@ const brandName = 'Wahyu Redjo';
 const excelFile = 'wahyuredjo.xlsx';
 
 const KARAT_MAP = {
-    '6k': '6K', '8k': '8K', '9k': '9K', '16k': '16K', '17k': '17K',
+    // Situs juga punya "8KP" & "9KP" (P = pas / versi lain, harga beda) — wajib ikut, kalau tidak
+    // bodynya tidak muncul di app dan pembacaannya ambigu ('8kp' cocok dengan '8k').
+    '6k': '6K', '8k': '8K', '8kp': '8KP', '9k': '9K', '9kp': '9KP', '16k': '16K', '17k': '17K',
     '6K': '6K', '8K': '8K', '9K': '9K', '16K': '16K', '17K': '17K',
 };
 
@@ -123,8 +125,9 @@ function parseWeightGram(text) {
             // WooCommerce product cards: li.product atau .product
             $('li.product, article.product, .product').each((_, el) => {
                 const title = $(el).find('h2, h3, .woocommerce-loop-product__title, .product-title').first().text().trim();
-                // harga: .price .amount, .woocommerce-Price-amount
-                const priceText = $(el).find('.price .amount, .woocommerce-Price-amount').first().text().trim();
+                // Kartu harga WooCommerce: <del> = harga coret (lama, abaikan), <ins> = harga berlaku.
+                const priceText = $(el).find('.price ins .amount').first().text().trim()
+                    || $(el).find('.price .amount').not('.price del .amount').first().text().trim();
 
                 if (!title || !priceText) return;
 
@@ -132,6 +135,8 @@ function parseWeightGram(text) {
                 if (weight <= 0) return;
 
                 const priceBuy = parsePrice(priceText);
+                // Situs tidak menampilkan buyback logam mulia — samakan dengan harga beli.
+                const priceBuyBack = priceBuy;
                 if (priceBuy <= 0) {
                     console.warn(`[${brandName}] Harga beli/buyback untuk ${title} tidak ditemukan`);
                     return;
@@ -140,7 +145,7 @@ function parseWeightGram(text) {
                 // Hindari duplikasi berat
                 if (scraped.find(s => s.Category === 'Logam Mulia' && s.Berat === weight)) return;
 
-                scraped.push({ Brand: brandName, Category: 'Logam Mulia', Berat: weight, Harga: priceBuy, Buyback: priceBuy });
+                scraped.push({ Brand: brandName, Category: 'Logam Mulia', Berat: weight, Harga: priceBuy, Buyback: priceBuyBack });
                 console.log(`  Logam Mulia ${weight}g: Rp ${priceBuy.toLocaleString('id-ID')}`);
             });
         }

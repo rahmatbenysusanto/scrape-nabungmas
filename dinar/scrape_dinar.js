@@ -113,7 +113,9 @@ const url = 'https://dinarkr.com/main/harga-emas.php?action=dkrharga';
             apiPayload.push({
                 brand_name: row['Brand'],
                 category_name: row['Category'],
-                weight: parseFloat(row['Berat']),
+                // Bulatkan ke 3 desimal — kolom DB decimal(10,3) membulatkan 1.0625→1.063 / 0.53125→0.531,
+                // dan backend cari exact match, jadi kirim nilai yang sama dengan yang tersimpan.
+                weight: Math.round(parseFloat(row['Berat']) * 1000) / 1000,
                 price_buy: row['Harga'],
                 price_buy_back: row['Buyback'],
                 parent: row['Category'] === '1 Dinar' // 1 Dinar as parent reference
