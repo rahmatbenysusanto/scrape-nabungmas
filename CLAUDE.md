@@ -16,7 +16,7 @@ run_all.js                  # orchestrator: jalankan semua scraper, + mode --cro
 Brand terdaftar: antam, antam-brankas, emaskita, emasku, gallery24, kinghalim, lotusarchi,
 sampoerna, semar, stargold, dinar, tring, cukim, perak-cukim, emas-perhiasan, perak-perhiasan,
 ubs, simba, antam-stock, gadjah, minigold, **public-gold**, **eoa-gold**, **wahyuredjo**,
-**mr-gold**.
+**mr-gold**, **raja-emas**, **IloveGold**.
 
 > Sumber data Antam (Nov 2026, situs baru logammulia.com Nuxt SPA):
 > - `antam`: tabel harga beli di `https://logammulia.com/harga-emas` (section di-klik dulu),
@@ -32,6 +32,21 @@ ubs, simba, antam-stock, gadjah, minigold, **public-gold**, **eoa-gold**, **wahy
 > Sumber data EOA Gold: daftar produk + gramasi dari `eoagold.id/product?page=1..3` (3 halaman),
 > tapi **harga listing di sana statis/tidak update**. Harga harian diambil dari kartu "Harga Emas"
 > di homepage `eoagold.id/` (`Rp X.XXX.XXX,00/gram`), lalu harga produk = harga/gram × gramasi.
+
+> Sumber data Raja Emas Indonesia (`raja-emas/`): tabel `.rei-table` di
+> `https://rajaemasindonesia.co.id/#hargaemas` (diisi XHR dari Google Sheets, tunggu
+> `#tbody-tab-0 tr.rei-row`). 22 baris kadar K5–K24, harga per gram, **hanya 1 harga**
+> (harga mereka membeli emas = buyback) → `price_buy = price_buy_back`. Kategori `Kadar <n>K`;
+> dua versi 24K dibedakan: `Kadar 24K` (baris `K24*`, baru/bersertifikat) dan
+> `Kadar 24K (99.5%)` — kalau category sama, sync backend (unik brand+category+weight) saling menimpa.
+
+> Sumber data I Love Emas (`IloveGold/`, axios + cheerio, tanpa puppeteer): tabel `.table-parent`
+> di `https://offer.iloveemas.co.id/home-page-3263395861` (landing GHL, harga hardcode di HTML).
+> Joint venture dengan Raja Emas Indonesia. Diambil: tabel `Produk` (logam mulia batangan:
+> LM CERTI 2026/2024-2025/2021-2023/2018-2020, LM RETRO, UBS, GOLDBAR 99,9%/99% → nama produk
+> jadi category) + tabel `Kadar Karat` (K2–K24, `Kadar <n>K`, `Kadar 24K (99,9%)` & `(99%)`)
+> + tabel `Harga Perak` (`Perak High Quality` / `Perak Low Quality`, `type: 'silver'`).
+> Semua harga per gram, satu harga → `price_buy = price_buy_back`.
 
 > Sumber data **Emasku & EmasKita**: halaman `https://hrtagold.id/en/gold-price` (HRTA Gold /
 > Hartadinata Abadi) → pakai API JSON publik `GET /api/v1/brandings/price/daily`

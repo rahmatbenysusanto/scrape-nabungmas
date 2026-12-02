@@ -28,7 +28,9 @@ const scripts = [
     { name: 'MiniGold', dir: 'minigold', file: 'scrape_minigold.js' },
     { name: 'Public Gold', dir: 'public-gold', file: 'scrape_public_gold.js' },
     { name: 'Wahyu Redjo', dir: 'wahyuredjo', file: 'scrape_wahyuredjo.js' },
-    { name: 'Mr Gold', dir: 'mr-gold', file: 'scrape_mr_gold.js' }
+    { name: 'Mr Gold', dir: 'mr-gold', file: 'scrape_mr_gold.js' },
+    { name: 'Raja Emas Indonesia', dir: 'raja-emas', file: 'scrape_raja_emas.js' },
+    { name: 'I Love Emas', dir: 'IloveGold', file: 'scrape_ilovegold.js' }
 ];
 
 // Mutex sederhana agar tidak ada dua proses runAll yang jalan bersamaan
